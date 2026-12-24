@@ -1,0 +1,2046 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0b2d52">
+  <meta name="description" content="Auto-fill, edit, and print Malaysia Airlines iFlight Crew Trip Reports and Catering Checklists.">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="MH Trip Form">
+  <link rel="icon" type="image/svg+xml" href="./icon.svg">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <link rel="manifest" href="./manifest.json">
+  <title>MH Crew Trip Form Builder</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <style id="dynamic-page-style">
+    @page {
+      size: A5 landscape;
+      margin: 0mm;
+    }
+  </style>
+  <style>
+    :root {
+      --primary: #0b2d52;
+      --surface: #f1f5f9;
+      --surface-alt: #f8fafc;
+      --border: #94a3b8;
+      --border-light: #cbd5e1;
+      --text: #0f172a;
+      --muted: #475569;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      color: var(--text);
+      background: #e2e8f0;
+      margin: 0;
+    }
+
+    /* Sheet Preview Container */
+    .paper-sheet {
+      box-sizing: border-box;
+      background: #ffffff;
+      margin: 0 auto;
+      width: 148mm;
+      min-height: 210mm;
+      padding: 10mm 8mm 7mm;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.12);
+      border-radius: 4px;
+      color: var(--text);
+    }
+
+    .paper-sheet + .paper-sheet,
+    .catering-sheet {
+      margin-top: 20px;
+    }
+
+    /* Side-by-side preview on wide screens when a 2-up layout (A4 or A5) is selected */
+    @media screen and (min-width: 1160px) {
+      .sheets-wrapper.layout-2up {
+        display: grid;
+        grid-template-columns: repeat(2, 148mm);
+        gap: 20px 10px;
+        justify-content: center;
+        align-items: start;
+      }
+
+      .sheets-wrapper.layout-2up #cateringPagesContainer {
+        display: contents;
+      }
+
+      .sheets-wrapper.layout-2up .paper-sheet,
+      .sheets-wrapper.layout-2up .catering-sheet {
+        margin: 0;
+      }
+    }
+
+    /* Staging area used solely when printing 2-up (A4 / A5) or resized 1-up (A6) natively */
+    #printStagingContainer {
+      display: none;
+    }
+
+    /* Sector info strip shown on each generated Catering Checklist page */
+    .catering-sector-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 3.5px solid var(--primary);
+      padding: 3px 6px;
+      margin-bottom: 6px;
+      font-size: 8.5pt;
+      color: var(--primary);
+    }
+
+    .catering-sector-pill {
+      background: var(--primary);
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 7.5pt;
+      letter-spacing: 0.04em;
+      padding: 1px 5px;
+      border-radius: 2px;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .catering-sector-route {
+      font-weight: 800;
+      font-size: 9pt;
+      letter-spacing: 0.03em;
+      color: var(--text);
+      flex: 1;
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .catering-sector-meta {
+      font-size: 7.5pt;
+      font-weight: 600;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    @media screen and (max-width: 640px) {
+      .paper-sheet {
+        width: 100%;
+        min-height: auto;
+        padding: 12px;
+      }
+    }
+
+    /* Booklet blank first page preview (screen only, active for 2-up layouts) */
+    .blank-first-sheet {
+      display: none;
+    }
+
+    .blank-first-sheet + #paperSheet {
+      margin-top: 0;
+    }
+
+    .sheets-wrapper.layout-2up.has-blank-first .blank-first-sheet {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      background: rgba(255, 255, 255, 0.72);
+      border: 1.5px dashed var(--border);
+      box-shadow: none;
+      min-height: 76px;
+      padding: 14px;
+    }
+
+    .sheets-wrapper.layout-2up.has-blank-first .blank-first-sheet + #paperSheet {
+      margin-top: 20px;
+    }
+
+    @media screen and (min-width: 1160px) {
+      .sheets-wrapper.layout-2up.has-blank-first .blank-first-sheet {
+        min-height: 210mm;
+        padding: 12mm;
+      }
+
+      .sheets-wrapper.layout-2up.has-blank-first .blank-first-sheet + #paperSheet {
+        margin-top: 0;
+      }
+    }
+
+    .blank-first-title {
+      font-size: 11pt;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .blank-first-sub {
+      font-size: 8pt;
+      color: var(--muted);
+      margin-top: 4px;
+      line-height: 1.4;
+    }
+
+    /* Catering Checklist Page 2 Styling */
+    .catering-table th,
+    .catering-table td {
+      padding: 6.5px 6px;
+      font-size: 9.5pt;
+    }
+
+    .catering-item-label {
+      font-weight: 700;
+      color: var(--primary);
+      background: var(--surface-alt);
+      letter-spacing: 0.03em;
+    }
+
+    /* Visual grouping & indentation for sub-items (e.g. SPECIAL under HOT MEALS) */
+    .catering-table tr.catering-parent-row td {
+      border-bottom: 1px dashed var(--border-light);
+    }
+
+    .catering-table tr.catering-sub-row td {
+      border-top: 1px dashed var(--border-light);
+      padding-top: 4.5px;
+      padding-bottom: 4.5px;
+    }
+
+    .catering-table td.catering-sub-label {
+      padding-left: 18px;
+      font-size: 8.5pt;
+      font-weight: 600;
+      color: var(--muted);
+      background: #ffffff;
+      letter-spacing: 0.03em;
+    }
+
+    .catering-sub-branch {
+      display: inline-block;
+      width: 7px;
+      height: 8px;
+      border-left: 1.5px solid var(--muted);
+      border-bottom: 1.5px solid var(--muted);
+      margin-right: 5px;
+      vertical-align: baseline;
+      position: relative;
+      top: -1px;
+    }
+
+    /* Open-sided blank spacer row to separate standalone items (e.g. CREW MEAL) */
+    .catering-table tr.catering-spacer-row td {
+      border-left: none;
+      border-right: none;
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      background: transparent;
+      height: 11px;
+      padding: 0;
+      font-size: 1px;
+      line-height: 11px;
+    }
+
+    .catering-check {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--primary);
+      cursor: pointer;
+      vertical-align: middle;
+    }
+
+    .catering-notes {
+      width: 100%;
+      height: 36mm;
+      border: 1px solid var(--border);
+      padding: 6px 8px;
+      font-family: inherit;
+      font-size: 9pt;
+      color: var(--text);
+      resize: none;
+      outline: none;
+      display: block;
+      background: #ffffff;
+    }
+
+    .catering-notes:focus {
+      background: rgba(219, 234, 254, 0.35);
+    }
+
+    /* Form Table Styling */
+    .form-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      border-bottom: 2.5px solid var(--primary);
+      padding-bottom: 4px;
+      margin-bottom: 6px;
+      gap: 8px;
+    }
+
+    .form-title {
+      font-size: 13.5pt;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      color: var(--primary);
+      margin: 0;
+      line-height: 1.1;
+    }
+
+    .form-subtitle {
+      font-size: 8.5pt;
+      font-weight: 600;
+      color: var(--muted);
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      margin-top: 2px;
+    }
+
+    .top-grid {
+      display: grid;
+      grid-template-columns: 1.65fr 1fr;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+
+    .form-table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+
+    .form-table th,
+    .form-table td {
+      border: 1px solid var(--border);
+      padding: 2px 3.5px;
+      font-size: 9pt;
+      line-height: 1.25;
+      vertical-align: middle;
+      text-align: left;
+    }
+
+    .form-table th {
+      background: var(--primary);
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 8pt;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      padding: 3px 4px;
+    }
+
+    .form-table th.sub-th {
+      background: var(--surface);
+      color: var(--primary);
+      font-size: 7.5pt;
+      font-weight: 700;
+      text-align: center;
+      padding: 2px 2px;
+    }
+
+    .details-label {
+      background: var(--surface);
+      color: var(--primary);
+      font-weight: 700;
+      font-size: 8pt !important;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      width: 34%;
+    }
+
+    .cabin-row:nth-child(even) td { background: var(--surface-alt); }
+    .self-row td { background: #eff6ff !important; }
+
+    .sector-row-top td { border-bottom: 1px dashed var(--border-light); }
+    .sector-row-bot td { border-top: none; border-bottom: 1.5px solid var(--border); }
+    .sector-alt td { background: var(--surface-alt); }
+
+    /* Seamless Editable Inputs */
+    .cell-input {
+      width: 100%;
+      border: none;
+      background: transparent;
+      font-family: inherit;
+      font-size: inherit;
+      font-weight: 600;
+      color: var(--text);
+      padding: 0;
+      margin: 0;
+      outline: none;
+      line-height: 1.25;
+      min-height: 15px;
+    }
+
+    .cell-input:focus {
+      background: rgba(219, 234, 254, 0.55);
+      border-radius: 2px;
+    }
+
+    .cell-input.center { text-align: center; }
+    .cell-input.note { font-weight: 400; color: var(--muted); font-size: 8pt; }
+
+    .header-input {
+      background: transparent;
+      border: none;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.6);
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 8pt;
+      text-align: center;
+      width: 36px;
+      text-transform: uppercase;
+      outline: none;
+    }
+
+    .trip-input {
+      border: none;
+      border-bottom: 1px solid var(--border);
+      font-weight: 700;
+      font-size: 9pt;
+      color: var(--text);
+      width: 135px;
+      padding: 0 3px;
+      outline: none;
+      background: transparent;
+    }
+
+    .form-footer {
+      display: flex;
+      justify-content: space-between;
+      font-size: 7.5pt;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    /* Print Rules */
+    @media print {
+      body { background: #ffffff !important; margin: 0 !important; padding: 0 !important; }
+      .no-print { display: none !important; }
+      .paper-sheet {
+        box-shadow: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        width: 100% !important;
+        min-height: auto !important;
+        border-radius: 0 !important;
+      }
+      .paper-sheet + .paper-sheet,
+      .catering-sheet {
+        margin-top: 0 !important;
+        page-break-before: always;
+        break-before: page;
+      }
+      body.print-staged #sheetsWrapper {
+        display: none !important;
+      }
+      body.print-staged #printStagingContainer {
+        display: block !important;
+      }
+      .print-spread {
+        display: flex !important;
+        flex-direction: row;
+        align-items: center;
+        justify-content: center;
+        background: #ffffff;
+        margin: 0 auto;
+        padding: 0;
+        overflow: hidden;
+        break-after: page;
+        page-break-after: always;
+      }
+      .print-spread:last-child,
+      .print-single:last-child {
+        break-after: auto;
+        page-break-after: auto;
+      }
+      /* Slightly under sheet height prevents accidental blank pages from print rounding */
+      .print-spread.spread-a4 {
+        width: 297mm;
+        height: 209.5mm;
+      }
+      .print-spread.spread-a5 {
+        width: 210mm;
+        height: 147.5mm;
+      }
+      .print-slot {
+        position: relative;
+        box-sizing: border-box;
+        overflow: hidden;
+        background: #ffffff;
+        flex: 0 0 auto;
+      }
+      .print-spread.spread-a4 .print-slot {
+        width: 148.5mm;
+        height: 209.5mm;
+      }
+      .print-spread.spread-a5 .print-slot {
+        width: 105mm;
+        height: 147.5mm;
+      }
+      .print-slot:first-child {
+        border-right: 0.25mm dashed #cbd5e1;
+      }
+      .print-single {
+        position: relative;
+        box-sizing: border-box;
+        overflow: hidden;
+        background: #ffffff;
+        margin: 0 auto;
+        padding: 0;
+        break-after: page;
+        page-break-after: always;
+      }
+      /* Slightly under 148mm height prevents accidental blank pages from print rounding */
+      .print-single.single-a6 {
+        width: 105mm;
+        height: 147.5mm;
+      }
+      .print-slot .paper-sheet,
+      .print-slot .catering-sheet,
+      .print-single .paper-sheet,
+      .print-single .catering-sheet {
+        box-sizing: border-box !important;
+        position: absolute !important;
+        top: 50% !important;
+        left: 50% !important;
+        width: 148mm !important;
+        height: 210mm !important;
+        min-height: 210mm !important;
+        padding: 10mm 8mm 7mm !important;
+        margin: 0 !important;
+        box-shadow: none !important;
+        border-radius: 0 !important;
+        page-break-before: auto !important;
+        break-before: auto !important;
+        transform-origin: center center !important;
+      }
+      /* Center each page inside its half with balanced outer clearance on A4 landscape (297x210 mm) */
+      .print-spread.spread-a4 .print-slot .paper-sheet,
+      .print-spread.spread-a4 .print-slot .catering-sheet {
+        transform: translate(-50%, -50%) scale(0.96);
+      }
+      /* Proportionally resize and center 2 pages side-by-side on A5 landscape (210x148 mm) */
+      .print-spread.spread-a5 .print-slot .paper-sheet,
+      .print-spread.spread-a5 .print-slot .catering-sheet {
+        transform: translate(-50%, -50%) scale(0.67);
+      }
+      /* Proportionally resize and center 1 page per A6 portrait sheet (105x148 mm) */
+      .print-single.single-a6 .paper-sheet,
+      .print-single.single-a6 .catering-sheet {
+        transform: translate(-50%, -50%) scale(0.67);
+      }
+      .cell-input:focus,
+      .catering-notes:focus { background: transparent !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-10">
+
+  <!-- Control Toolbar (hidden when printing) -->
+  <header class="no-print bg-[#0b2d52] text-white shadow-md sticky top-0 z-20">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-md bg-white/15 flex items-center justify-center font-extrabold text-sm tracking-wider">MH</div>
+        <div>
+          <h1 class="text-sm sm:text-base font-bold leading-tight">Crew Trip Form Builder</h1>
+          <p class="text-xs text-slate-300">Upload iFlight Crew Trip Report PDF &rarr; Auto-fill &amp; Print / Save PDF</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <label class="inline-flex items-center gap-1.5 bg-amber-500 hover:bg-amber-600 text-slate-950 font-semibold text-xs sm:text-sm px-3 py-1.5 rounded-md cursor-pointer transition">
+          <span>Upload Trip PDF</span>
+          <input id="pdfInput" type="file" accept="application/pdf,.pdf" class="hidden">
+        </label>
+
+        <div class="inline-flex rounded-md bg-white/10 p-0.5 text-xs font-semibold" role="group" aria-label="Print paper size">
+          <button id="btnSizeA4" type="button" data-page-size="a4" class="px-2.5 py-1.5 rounded text-white hover:bg-white/10 transition" title="A4 landscape — 2 pages printed together">A4 (2-up)</button>
+          <button id="btnSizeA5" type="button" data-page-size="a5" class="px-2.5 py-1.5 rounded bg-white text-[#0b2d52] transition" title="A5 landscape — 2 pages printed together">A5 (2-up)</button>
+          <button id="btnSizeA6" type="button" data-page-size="a6" class="px-2.5 py-1.5 rounded text-white hover:bg-white/10 transition" title="A6 portrait — 1 page resized to fit per sheet">A6 (1-up)</button>
+        </div>
+
+        <button id="btnClear" type="button" class="bg-white/15 hover:bg-white/25 text-white text-xs sm:text-sm font-medium px-2.5 py-1.5 rounded-md transition">
+          Blank Form
+        </button>
+
+        <button id="btnSavePdf" type="button" class="bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-semibold text-xs sm:text-sm px-3 py-1.5 rounded-md transition">
+          Save PDF
+        </button>
+
+        <button id="btnPrint" type="button" class="bg-white/15 hover:bg-white/25 text-white text-xs sm:text-sm font-medium px-2.5 py-1.5 rounded-md transition">
+          Print
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Status & Drop Zone -->
+  <div class="no-print max-w-5xl mx-auto px-4 mt-4 mb-2">
+    <div id="dropZone" class="border-2 border-dashed border-slate-400 bg-white/80 hover:bg-white rounded-lg p-3 text-center transition cursor-pointer">
+      <p class="text-xs sm:text-sm text-slate-700 font-medium">
+        Drop your <span class="font-bold text-[#0b2d52]">iFlight Crew Trip Report PDF</span> here, click <span class="font-bold">Upload Trip PDF</span> above, or edit any cell directly below before printing.
+      </p>
+      <p id="statusText" class="text-xs text-slate-500 mt-1">Blank form ready. Upload an iFlight PDF or type directly into any cell.</p>
+    </div>
+  </div>
+
+  <!-- Active Print Layout Summary -->
+  <div class="no-print max-w-5xl mx-auto px-4 mb-3 flex flex-wrap items-center justify-center gap-2">
+    <p id="layoutBadge" class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 bg-white/80 border border-slate-300 rounded-full px-3 py-1.5">
+      Print layout: <span class="font-bold text-[#0b2d52]">A5 Landscape</span> &mdash; 2 pages printed side-by-side (210&times;148 mm) &bull; Blank p.1
+    </p>
+    <label id="blankFirstToggleWrap" class="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0b2d52] bg-white/90 hover:bg-white border border-slate-300 rounded-full px-3 py-1.5 cursor-pointer transition select-none" title="Adds a blank page before Page 1 for 2-up booklet printing">
+      <input id="chkBlankFirst" type="checkbox" class="w-3.5 h-3.5 accent-[#0b2d52] cursor-pointer" checked>
+      <span id="blankFirstLabel">Blank first page (booklet)</span>
+    </label>
+  </div>
+
+  <!-- Printable Form Sheet -->
+  <div class="px-2 sm:px-4">
+    <div id="sheetsWrapper" class="sheets-wrapper">
+    <!-- On-screen placeholder representing the blank booklet cover page (excluded directly from print; real blank slot added during 2-up print/PDF export) -->
+    <div id="blankFirstSheet" class="paper-sheet blank-first-sheet no-print" aria-hidden="true">
+      <div>
+        <div class="blank-first-title">Blank Page</div>
+        <div class="blank-first-sub">Booklet front / left half of Sheet 1<br>(prints completely blank)</div>
+      </div>
+    </div>
+    <main id="paperSheet" class="paper-sheet">
+      <div class="form-header">
+        <div>
+          <h2 class="form-title">FLIGHT &amp; CREW DETAILS</h2>
+          <div class="form-subtitle">Malaysia Airlines (MH) &mdash; Crew &amp; Sector Log</div>
+        </div>
+        <div class="text-xs font-bold text-[#0b2d52] flex items-baseline gap-1">
+          <span>TRIP:</span>
+          <input id="fTripRef" class="trip-input" type="text" value="" placeholder="e.g. 156-01/27072026/C">
+        </div>
+      </div>
+
+      <!-- Top Grid: Tech Crew & Briefing Details -->
+      <div class="top-grid">
+        <table class="form-table">
+          <thead>
+            <tr>
+              <th style="width: 19%; text-align: center;">Rank</th>
+              <th style="width: 81%;">Tech Crew Name</th>
+            </tr>
+          </thead>
+          <tbody id="techCrewBody"></tbody>
+        </table>
+
+        <table class="form-table">
+          <thead>
+            <tr>
+              <th colspan="2">Briefing Details</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="details-label">Day</td>
+              <td><input id="fDay" class="cell-input" type="text"></td>
+            </tr>
+            <tr>
+              <td class="details-label">Date</td>
+              <td><input id="fDate" class="cell-input" type="text"></td>
+            </tr>
+            <tr>
+              <td class="details-label">Rep</td>
+              <td><input id="fRep" class="cell-input" type="text"></td>
+            </tr>
+            <tr>
+              <td class="details-label">Room</td>
+              <td><input id="fRoom" class="cell-input" type="text"></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Cabin Crew Table -->
+      <div style="margin-bottom: 6px;">
+        <table class="form-table">
+          <thead>
+            <tr>
+              <th style="width: 8%; text-align: center;">Pos</th>
+              <th style="width: 52%;">Cabin Crew Name</th>
+              <th style="width: 11%; text-align: center;">
+                Stn 1:<br><input id="fStn1" class="header-input" type="text" value="">
+              </th>
+              <th style="width: 11%; text-align: center;">
+                Stn 2:<br><input id="fStn2" class="header-input" type="text" value="">
+              </th>
+              <th style="width: 18%; text-align: center;">Notes</th>
+            </tr>
+          </thead>
+          <tbody id="cabinCrewBody"></tbody>
+        </table>
+      </div>
+
+      <!-- Sector & Duty Log -->
+      <div>
+        <table class="form-table">
+          <thead>
+            <tr>
+              <th rowspan="2" style="width: 8%; text-align: center;">MH</th>
+              <th colspan="2" style="width: 16%; text-align: center;">Sector</th>
+              <th colspan="2" style="width: 25%; text-align: center;">Time (S/A)</th>
+              <th rowspan="2" style="width: 11%; text-align: center;">FDP</th>
+              <th rowspan="2" style="width: 10%; text-align: center;">Rest</th>
+              <th rowspan="2" style="width: 10%; text-align: center;">A/C</th>
+              <th rowspan="2" style="width: 9%; text-align: center;">Bay</th>
+              <th rowspan="2" style="width: 11%; text-align: center;">Load</th>
+            </tr>
+            <tr>
+              <th class="sub-th">Dep</th>
+              <th class="sub-th">Arr</th>
+              <th class="sub-th">Dep</th>
+              <th class="sub-th">Arr</th>
+            </tr>
+          </thead>
+          <tbody id="sectorBody"></tbody>
+        </table>
+      </div>
+
+      <div class="form-footer">
+        <span>Auto-filled from iFlight Report &bull; Editable before printing</span>
+        <span id="p1FooterCount">Page 1 of 2 &bull; 24-Hour Time Format</span>
+      </div>
+    </main>
+
+    <!-- Dynamically generated Catering Checklist pages (one per active sector) -->
+    <div id="cateringPagesContainer"></div>
+    </div>
+  </div>
+
+  <!-- Staging container populated only during native staged printing (A4 2-up / A6 resized 1-up) -->
+  <div id="printStagingContainer" aria-hidden="true"></div>
+
+  <script>
+    (function () {
+      // Run PDF.js in-thread (no cross-origin Worker) for maximum compatibility
+
+      const TECH_ROWS = 4;
+      const CABIN_ROWS = 11;
+      const SECTOR_ROWS = 4;
+      const CATERING_ITEMS = [
+        { label: "TRAYS" },
+        { label: "HOT MEALS" },
+        { label: "SPECIAL", isSub: true },
+        { label: "GARNISH", isSub: true },
+        { label: "BAKERY" },
+        { isSpacer: true },
+        { label: "CREW MEAL" },
+        { isSpacer: true },
+        { label: "ATO" },
+        { label: "KIB" },
+        { label: "PEANUTS" },
+        { isSpacer: true },
+        { label: "SATAY" },
+        { label: "CONDIMENTS", isSub: true }
+      ];
+
+      // Supported print & PDF export layouts:
+      // - A4 landscape: 2 form pages side-by-side (each half = A5, 148.5 × 210 mm)
+      // - A5 landscape: 2 form pages side-by-side resized to fit (each half = A6, 105 × 148 mm)
+      // - A6 portrait:  1 form page resized proportionally to fit (105 × 148 mm)
+      const PAGE_CONFIGS = {
+        a4: {
+          label: "A4",
+          orientation: "landscape",
+          format: "a4",
+          pageW: 297,
+          pageH: 210,
+          perSheet: 2,
+          scaleToFit: false,
+          slotPadX: 3.2,
+          slotPadY: 4,
+          cssPage: "@page { size: A4 landscape; margin: 0mm; }"
+        },
+        a5: {
+          label: "A5",
+          orientation: "landscape",
+          format: "a5",
+          pageW: 210,
+          pageH: 148,
+          perSheet: 2,
+          scaleToFit: true,
+          slotPadX: 3,
+          slotPadY: 3.4,
+          cssPage: "@page { size: A5 landscape; margin: 0mm; }"
+        },
+        a6: {
+          label: "A6",
+          orientation: "portrait",
+          format: "a6",
+          pageW: 105,
+          pageH: 148,
+          perSheet: 1,
+          scaleToFit: true,
+          slotPadX: 3,
+          slotPadY: 3.4,
+          cssPage: "@page { size: A6 portrait; margin: 0mm; }"
+        }
+      };
+
+      const techBody = document.getElementById("techCrewBody");
+      const cabinBody = document.getElementById("cabinCrewBody");
+      const sectorBody = document.getElementById("sectorBody");
+      const cateringContainer = document.getElementById("cateringPagesContainer");
+      const sheetsWrapper = document.getElementById("sheetsWrapper");
+      const printStagingContainer = document.getElementById("printStagingContainer");
+      const layoutBadge = document.getElementById("layoutBadge");
+      const chkBlankFirst = document.getElementById("chkBlankFirst");
+      const blankFirstToggleWrap = document.getElementById("blankFirstToggleWrap");
+      const blankFirstLabel = document.getElementById("blankFirstLabel");
+      const dynamicPageStyle = document.getElementById("dynamic-page-style");
+      const p1FooterCount = document.getElementById("p1FooterCount");
+      const statusText = document.getElementById("statusText");
+
+      // Preserves entered checklist values per sector slot while editing Page 1 sectors
+      let cateringState = {};
+      let selectedPageSize = "a5";
+      let includeBlankFirstPage = true;
+
+      /**
+       * Returns true when a blank page should be inserted before Page 1
+       * (applies to 2-up booklet layouts: A4 and A5).
+       */
+      function shouldInsertBlankFirstPage() {
+        const cfg = PAGE_CONFIGS[selectedPageSize] || PAGE_CONFIGS.a5;
+        return Boolean(includeBlankFirstPage && cfg.perSheet === 2);
+      }
+
+      /**
+       * Formats a raw flight number with an MH prefix if not already present.
+       */
+      function formatFlightCode(rawMh) {
+        const val = (rawMh || "").trim().toUpperCase();
+        if (!val) return "";
+        return /^MH/.test(val) ? val : "MH" + val;
+      }
+
+      /**
+       * Reads all Page 1 sector rows that contain a flight number or airport code.
+       */
+      function getActiveSectors() {
+        const active = [];
+        for (let i = 0; i < SECTOR_ROWS; i++) {
+          const mh = (document.querySelector('[data-sec-mh="' + i + '"]')?.value || "").trim();
+          const dep = (document.querySelector('[data-sec-dep="' + i + '"]')?.value || "").trim().toUpperCase();
+          const arr = (document.querySelector('[data-sec-arr="' + i + '"]')?.value || "").trim().toUpperCase();
+          const timeDep = (document.querySelector('[data-sec-tdep="' + i + '"]')?.value || "").trim();
+          const acTop = (document.querySelector('[data-sec-actop="' + i + '"]')?.value || "").trim().toUpperCase();
+          const acBot = (document.querySelector('[data-sec-acbot="' + i + '"]')?.value || "").trim().toUpperCase();
+          if (mh || dep || arr) {
+            active.push({ index: i, mh, dep, arr, timeDep, acTop, acBot, isBlank: false });
+          }
+        }
+        return active;
+      }
+
+      /**
+       * Saves the current input values of a rendered Catering Checklist sheet
+       * into cateringState so edits survive sector updates.
+       */
+      function saveCateringSheetState(sheet) {
+        const sectorIdx = sheet.getAttribute("data-sector-index");
+        if (sectorIdx === null) return;
+        const entry = { first: {}, second: {}, checks: {}, notes: "" };
+        sheet.querySelectorAll("[data-cat-first]").forEach((el) => {
+          entry.first[el.getAttribute("data-cat-first")] = el.value;
+        });
+        sheet.querySelectorAll("[data-cat-second]").forEach((el) => {
+          entry.second[el.getAttribute("data-cat-second")] = el.value;
+        });
+        sheet.querySelectorAll("[data-cat-check]").forEach((el) => {
+          entry.checks[el.getAttribute("data-cat-check")] = el.checked;
+        });
+        const notesEl = sheet.querySelector("[data-cat-notes]");
+        if (notesEl) entry.notes = notesEl.value;
+        cateringState[sectorIdx] = entry;
+      }
+
+      /**
+       * Builds the Catering Checklist rows inside a given tbody, grouping
+       * sub-items (e.g. SPECIAL and GARNISH under HOT MEALS) beneath their parent row
+       * and rendering blank spacer rows around standalone items.
+       */
+      function buildCateringRows(tbody, saved) {
+        tbody.innerHTML = "";
+        let lastParentLabel = "";
+        CATERING_ITEMS.forEach((item, idx) => {
+          const tr = document.createElement("tr");
+          if (item.isSpacer) {
+            tr.className = "catering-spacer-row";
+            tr.setAttribute("aria-hidden", "true");
+            tr.innerHTML = '<td colspan="4">&nbsp;</td>';
+            tbody.appendChild(tr);
+            return;
+          }
+
+          const nextItem = CATERING_ITEMS[idx + 1];
+          const isSub = Boolean(item.isSub);
+
+          if (!isSub) {
+            lastParentLabel = item.label;
+          } else {
+            tr.classList.add("catering-sub-row");
+          }
+
+          // Keep dashed dividers between consecutive sub-rows inside the same group
+          if (nextItem && nextItem.isSub) {
+            tr.classList.add("catering-parent-row");
+          }
+
+          const labelCell = isSub
+            ? '<td class="catering-sub-label"><span class="catering-sub-branch" aria-hidden="true"></span>' + item.label + '</td>'
+            : '<td class="catering-item-label">' + item.label + '</td>';
+
+          const ariaLabel = isSub && lastParentLabel
+            ? lastParentLabel + " - " + item.label + " checked"
+            : item.label + " checked";
+
+          tr.innerHTML =
+            labelCell +
+            '<td><input class="cell-input center" data-cat-first="' + idx + '" type="text"></td>' +
+            '<td><input class="cell-input center" data-cat-second="' + idx + '" type="text"></td>' +
+            '<td style="text-align: center;"><input class="catering-check" data-cat-check="' + idx + '" type="checkbox" aria-label="' + ariaLabel + '"></td>';
+
+          if (saved) {
+            const firstEl = tr.querySelector("[data-cat-first]");
+            const secondEl = tr.querySelector("[data-cat-second]");
+            const checkEl = tr.querySelector("[data-cat-check]");
+            if (firstEl && saved.first && saved.first[idx] !== undefined) firstEl.value = saved.first[idx];
+            if (secondEl && saved.second && saved.second[idx] !== undefined) secondEl.value = saved.second[idx];
+            if (checkEl && saved.checks && saved.checks[idx] !== undefined) checkEl.checked = Boolean(saved.checks[idx]);
+          }
+
+          tbody.appendChild(tr);
+        });
+      }
+
+      /**
+       * Creates a standalone A5 Catering Checklist sheet element for a single sector slot.
+       */
+      function createCateringSheet(sectorIdx) {
+        const saved = cateringState[String(sectorIdx)] || null;
+        const section = document.createElement("section");
+        section.id = "cateringSheet-" + sectorIdx;
+        section.className = "paper-sheet catering-sheet";
+        section.setAttribute("data-sector-index", String(sectorIdx));
+        section.setAttribute("aria-label", "Catering Checklist - Sector " + (sectorIdx + 1));
+
+        section.innerHTML =
+          '<div class="form-header">' +
+            '<div>' +
+              '<h2 class="form-title">CATERING CHECKLIST</h2>' +
+              '<div class="form-subtitle">Malaysia Airlines (MH) &mdash; Galley &amp; Uplift Check</div>' +
+            '</div>' +
+            '<div class="text-xs font-bold text-[#0b2d52] flex items-baseline gap-1">' +
+              '<span>TRIP:</span>' +
+              '<input id="fTripRefCat-' + sectorIdx + '" class="trip-input catering-trip-input" type="text" value="" placeholder="e.g. 156-01/27072026/C">' +
+            '</div>' +
+          '</div>' +
+          '<div class="catering-sector-bar">' +
+            '<span class="catering-sector-pill" data-cat-pill>SECTOR ' + (sectorIdx + 1) + '</span>' +
+            '<span class="catering-sector-route" data-cat-route></span>' +
+            '<span class="catering-sector-meta" data-cat-meta></span>' +
+          '</div>' +
+          '<table class="form-table catering-table" style="margin-bottom: 10px;">' +
+            '<thead>' +
+              '<tr>' +
+                '<th style="width: 30%;">Item</th>' +
+                '<th style="width: 30%; text-align: center;">First</th>' +
+                '<th style="width: 30%; text-align: center;">Second</th>' +
+                '<th style="width: 10%; text-align: center;">&#10003;</th>' +
+              '</tr>' +
+            '</thead>' +
+            '<tbody class="catering-body"></tbody>' +
+          '</table>' +
+          '<div>' +
+            '<div style="background: var(--primary); color: #ffffff; font-weight: 700; font-size: 8pt; letter-spacing: 0.04em; text-transform: uppercase; padding: 3px 6px;">' +
+              'Catering Remarks / Discrepancies' +
+            '</div>' +
+            '<textarea id="fCateringNotes-' + sectorIdx + '" class="catering-notes" data-cat-notes placeholder="Write galley notes, shortages, or special meal remarks..."></textarea>' +
+          '</div>' +
+          '<div class="form-footer">' +
+            '<span>Catering Checklist &bull; Editable before printing</span>' +
+            '<span data-cat-footer-page>Page 2 of 2</span>' +
+          '</div>';
+
+        const tbody = section.querySelector(".catering-body");
+        buildCateringRows(tbody, saved);
+        if (saved && saved.notes !== undefined) {
+          section.querySelector("[data-cat-notes]").value = saved.notes;
+        }
+        return section;
+      }
+
+      /**
+       * Keeps all Catering Checklist pages synchronized with Page 1's active sectors.
+       * Falls back to 1 blank checklist page when no sectors are entered yet.
+       */
+      function syncCateringChecklists(options) {
+        const shouldReset = Boolean(options && options.reset);
+        const existingMap = new Map();
+
+        if (shouldReset) {
+          cateringState = {};
+          cateringContainer.innerHTML = "";
+        } else {
+          cateringContainer.querySelectorAll(".catering-sheet").forEach((sheet) => {
+            saveCateringSheetState(sheet);
+            existingMap.set(Number(sheet.getAttribute("data-sector-index")), sheet);
+          });
+        }
+
+        const activeSectors = getActiveSectors();
+        const sectorsToShow = activeSectors.length
+          ? activeSectors
+          : [{ index: 0, mh: "", dep: "", arr: "", timeDep: "", acTop: "", acBot: "", isBlank: true }];
+
+        const totalPages = 1 + sectorsToShow.length;
+        const tripVal = document.getElementById("fTripRef").value || "";
+
+        if (p1FooterCount) {
+          p1FooterCount.textContent = "Page 1 of " + totalPages + " \u2022 24-Hour Time Format";
+        }
+
+        const keepIndices = new Set(sectorsToShow.map((s) => s.index));
+        existingMap.forEach((sheet, idx) => {
+          if (!keepIndices.has(idx)) {
+            sheet.remove();
+          }
+        });
+
+        sectorsToShow.forEach((sector, pos) => {
+          let sheet = existingMap.get(sector.index);
+          if (!sheet) {
+            sheet = createCateringSheet(sector.index);
+          }
+
+          // Reorder cleanly only when position differs to avoid disrupting focus
+          if (cateringContainer.children[pos] !== sheet) {
+            cateringContainer.insertBefore(sheet, cateringContainer.children[pos] || null);
+          }
+
+          const pageNum = pos + 2;
+          const displayNum = pos + 1;
+          const flight = formatFlightCode(sector.mh);
+          let routeParts = "";
+          if (sector.dep || sector.arr) {
+            routeParts = (sector.dep || "___") + " \u2192 " + (sector.arr || "___");
+          }
+          const routeLabel = sector.isBlank
+            ? "General Checklist (Blank Sector)"
+            : [flight, routeParts].filter(Boolean).join(" \u2022 ") || ("Sector " + displayNum);
+
+          const metaBits = [];
+          if (sector.timeDep) metaBits.push("STD " + sector.timeDep);
+          if (sector.acTop || sector.acBot) {
+            metaBits.push("A/C " + [sector.acTop, sector.acBot].filter(Boolean).join("/"));
+          }
+
+          const pillEl = sheet.querySelector("[data-cat-pill]");
+          const routeEl = sheet.querySelector("[data-cat-route]");
+          const metaEl = sheet.querySelector("[data-cat-meta]");
+          const tripEl = sheet.querySelector(".catering-trip-input");
+          const footerPageEl = sheet.querySelector("[data-cat-footer-page]");
+
+          if (pillEl) pillEl.textContent = sector.isBlank ? "PAGE " + pageNum : "SECTOR " + displayNum;
+          if (routeEl) routeEl.textContent = routeLabel;
+          if (metaEl) metaEl.textContent = metaBits.join(" \u2022 ");
+          if (tripEl && tripEl.value !== tripVal) tripEl.value = tripVal;
+          if (footerPageEl) footerPageEl.textContent = "Page " + pageNum + " of " + totalPages;
+        });
+      }
+
+      /**
+       * Mirrors the TRIP reference input across Page 1 and all Catering Checklist pages.
+       */
+      function syncTripRef(val, sourceEl) {
+        const fTripRef = document.getElementById("fTripRef");
+        if (fTripRef && fTripRef !== sourceEl && fTripRef.value !== val) {
+          fTripRef.value = val;
+        }
+        cateringContainer.querySelectorAll(".catering-trip-input").forEach((el) => {
+          if (el !== sourceEl && el.value !== val) {
+            el.value = val;
+          }
+        });
+      }
+
+      /**
+       * Builds empty input rows for Tech Crew, Cabin Crew, and Sectors on Page 1.
+       */
+      function buildEmptyRows() {
+        techBody.innerHTML = "";
+        for (let i = 0; i < TECH_ROWS; i++) {
+          const tr = document.createElement("tr");
+          tr.innerHTML =
+            '<td><input class="cell-input center" data-tech-rank="' + i + '" type="text"></td>' +
+            '<td><input class="cell-input" data-tech-name="' + i + '" type="text"></td>';
+          techBody.appendChild(tr);
+        }
+
+        cabinBody.innerHTML = "";
+        for (let i = 0; i < CABIN_ROWS; i++) {
+          const tr = document.createElement("tr");
+          tr.className = "cabin-row";
+          tr.setAttribute("data-cabin-row", String(i));
+          tr.innerHTML =
+            '<td><input class="cell-input center" data-cabin-pos="' + i + '" type="text"></td>' +
+            '<td><input class="cell-input" data-cabin-name="' + i + '" type="text"></td>' +
+            '<td><input class="cell-input center" data-cabin-s1="' + i + '" type="text"></td>' +
+            '<td><input class="cell-input center" data-cabin-s2="' + i + '" type="text"></td>' +
+            '<td><input class="cell-input note" data-cabin-note="' + i + '" type="text"></td>';
+          cabinBody.appendChild(tr);
+        }
+
+        sectorBody.innerHTML = "";
+        for (let i = 0; i < SECTOR_ROWS; i++) {
+          const alt = i % 2 === 1 ? " sector-alt" : "";
+          const trTop = document.createElement("tr");
+          trTop.className = "sector-row-top" + alt;
+          trTop.innerHTML =
+            '<td><input class="cell-input center" data-sec-mh="' + i + '" type="text"></td>' +
+            '<td><input class="cell-input center" data-sec-dep="' + i + '" type="text"></td>' +
+            '<td><input class="cell-input center" data-sec-arr="' + i + '" type="text"></td>' +
+            '<td><input class="cell-input center" data-sec-tdep="' + i + '" type="text"></td>' +
+            '<td><input class="cell-input center" data-sec-tarr="' + i + '" type="text"></td>' +
+            '<td><input class="cell-input center" data-sec-fdp="' + i + '" type="text"></td>' +
+            '<td><input class="cell-input center" data-sec-rest="' + i + '" type="text"></td>' +
+            '<td><input class="cell-input center" data-sec-actop="' + i + '" type="text"></td>' +
+            '<td><input class="cell-input center" data-sec-bay="' + i + '" type="text"></td>' +
+            '<td><input class="cell-input center" data-sec-load="' + i + '" type="text"></td>';
+
+          const trBot = document.createElement("tr");
+          trBot.className = "sector-row-bot" + alt;
+          trBot.innerHTML =
+            '<td><input class="cell-input center" type="text"></td>' +
+            '<td colspan="4"><input class="cell-input center note" data-sec-note="' + i + '" type="text"></td>' +
+            '<td><input class="cell-input center" type="text"></td>' +
+            '<td><input class="cell-input center" type="text"></td>' +
+            '<td><input class="cell-input center" data-sec-acbot="' + i + '" type="text"></td>' +
+            '<td><input class="cell-input center" type="text"></td>' +
+            '<td><input class="cell-input center" type="text"></td>';
+
+          sectorBody.appendChild(trTop);
+          sectorBody.appendChild(trBot);
+        }
+      }
+
+      /**
+       * Populates Page 1 fields and resets/generates matching Catering Checklist pages.
+       */
+      function populateForm(data) {
+        buildEmptyRows();
+        document.getElementById("fTripRef").value = data.tripRef || "";
+        document.getElementById("fDay").value = data.day || "";
+        document.getElementById("fDate").value = data.date || "";
+        document.getElementById("fRep").value = data.rep || "";
+        document.getElementById("fRoom").value = data.room || "";
+        document.getElementById("fStn1").value = data.stn1 || "";
+        document.getElementById("fStn2").value = data.stn2 || "";
+
+        (data.techCrew || []).slice(0, TECH_ROWS).forEach((c, idx) => {
+          document.querySelector('[data-tech-rank="' + idx + '"]').value = c.rank || "";
+          document.querySelector('[data-tech-name="' + idx + '"]').value = c.name || "";
+        });
+
+        (data.cabinCrew || []).slice(0, CABIN_ROWS).forEach((c, idx) => {
+          document.querySelector('[data-cabin-pos="' + idx + '"]').value = c.pos || "";
+          document.querySelector('[data-cabin-name="' + idx + '"]').value = c.name || "";
+          document.querySelector('[data-cabin-s1="' + idx + '"]').value = c.s1 || "";
+          document.querySelector('[data-cabin-s2="' + idx + '"]').value = c.s2 || "";
+          document.querySelector('[data-cabin-note="' + idx + '"]').value = c.note || "";
+          if ((c.name || "").toUpperCase().includes("ELLYAS")) {
+            document.querySelector('[data-cabin-row="' + idx + '"]').classList.add("self-row");
+          }
+        });
+
+        (data.sectors || []).slice(0, SECTOR_ROWS).forEach((s, idx) => {
+          document.querySelector('[data-sec-mh="' + idx + '"]').value = s.mh || "";
+          document.querySelector('[data-sec-dep="' + idx + '"]').value = s.dep || "";
+          document.querySelector('[data-sec-arr="' + idx + '"]').value = s.arr || "";
+          document.querySelector('[data-sec-tdep="' + idx + '"]').value = s.timeDep || "";
+          document.querySelector('[data-sec-tarr="' + idx + '"]').value = s.timeArr || "";
+          document.querySelector('[data-sec-fdp="' + idx + '"]').value = s.fdp || "";
+          document.querySelector('[data-sec-rest="' + idx + '"]').value = s.rest || "";
+          document.querySelector('[data-sec-actop="' + idx + '"]').value = s.acTop || "";
+          document.querySelector('[data-sec-acbot="' + idx + '"]').value = s.acBot || "";
+          document.querySelector('[data-sec-bay="' + idx + '"]').value = s.bay || "";
+          document.querySelector('[data-sec-load="' + idx + '"]').value = s.load || "";
+          document.querySelector('[data-sec-note="' + idx + '"]').value = s.noteBot || "";
+        });
+
+        syncCateringChecklists({ reset: true });
+      }
+
+      /**
+       * Computes uppercase day of week from DD-MMM-YYYY string.
+       */
+      function computeDayOfWeek(dateStr) {
+        const months = {
+          jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5,
+          jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11
+        };
+        const m = dateStr.match(/^(\d{1,2})-([A-Za-z]{3})-(\d{4})$/);
+        if (!m) return "";
+        const mon = months[m[2].toLowerCase()];
+        if (mon === undefined) return "";
+        const dt = new Date(Date.UTC(parseInt(m[3], 10), mon, parseInt(m[1], 10)));
+        return ["SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"][dt.getUTCDay()];
+      }
+
+      /**
+       * Extracts trip reference, briefing details, sectors, tech crew, and cabin crew
+       * from PDF.js positioned text items of an iFlight Crew Trip Report.
+       */
+      function parseIFlightPages(pages) {
+        const result = {
+          tripRef: "",
+          day: "",
+          date: "",
+          rep: "",
+          room: "",
+          stn1: "KUL",
+          stn2: "",
+          techCrew: [],
+          cabinCrew: [],
+          sectors: []
+        };
+
+        let ownerName = "";
+        let ownerId = "";
+        let ownerRank = "";
+
+        const techMap = new Map();
+        const cabinMap = new Map();
+        const techRanks = new Set(["CAPT", "CPT", "FO", "SO"]);
+        const cabinRanks = new Set(["IFS", "LS", "LSS", "FS", "FSS", "P1", "P2", "P3", "P4", "A1", "A2", "BC1"]);
+
+        function addCrew(id, name, rank) {
+          const cleanId = (id || "").trim();
+          const cleanName = (name || "").replace(/\s+/g, " ").trim();
+          const cleanRank = (rank || "").trim().toUpperCase();
+          if (!cleanName || !cleanRank) return;
+          const key = cleanId || cleanName;
+          if (techRanks.has(cleanRank)) {
+            if (!techMap.has(key)) techMap.set(key, { rank: cleanRank, name: cleanName });
+          } else if (cabinRanks.has(cleanRank)) {
+            if (!cabinMap.has(key)) {
+              cabinMap.set(key, {
+                pos: cleanRank,
+                name: cleanName,
+                s1: "",
+                s2: "",
+                note: cleanId ? "ID: " + cleanId : ""
+              });
+            }
+          }
+        }
+
+        function groupByY(items, tol = 6) {
+          const sorted = [...items].sort((a, b) => a.y - b.y || a.x - b.x);
+          const rows = [];
+          for (const it of sorted) {
+            const last = rows[rows.length - 1];
+            if (last && Math.abs(it.y - last.y) <= tol) {
+              last.items.push(it);
+            } else {
+              rows.push({ y: it.y, items: [it] });
+            }
+          }
+          for (const r of rows) r.items.sort((a, b) => a.x - b.x);
+          return rows;
+        }
+
+        for (const page of pages) {
+          const items = page.items;
+          const midX = page.width / 2;
+          const rows = groupByY(items, 6);
+
+          for (const r of rows) {
+            const line = r.items.map((i) => i.str).join(" ").replace(/\s+/g, " ").trim();
+
+            if (line.includes("|") && !ownerName) {
+              const parts = line.split("|").map((p) => p.trim());
+              if (parts.length >= 5) {
+                ownerName = parts[0];
+                ownerId = parts[1];
+                result.stn1 = parts[3] || "KUL";
+                const tail = parts[4].split(/\s+/);
+                ownerRank = tail[0] || "FS";
+                if (tail.length > 1 && !result.tripRef) result.tripRef = tail.slice(1).join(" ");
+              }
+            }
+            const tripM = line.match(/\b(\d{2,4}-\d{2}\/\d{8}\/[A-Z])\b/);
+            if (tripM && !result.tripRef) result.tripRef = tripM[1];
+
+            if (/\bMH\d{2,4}\b/.test(line) && !/SIGNING\s+(ON|OFF)/i.test(line)) {
+              const mhM = line.match(/\bMH(\d{2,4})\b/);
+              const depArrM = line.match(/\b([A-Z]{3})\s+(\d{2}:\d{2})\s+([A-Z]{3})\s+(\d{2}:\d{2}(?:\(\+\d+\))?)/);
+              if (!mhM || !depArrM) continue;
+
+              const dateM = line.match(/\b(\d{2}-[A-Za-z]{3}-\d{4})\b/);
+              const beforeMh = line.slice(0, line.indexOf(mhM[0]));
+              const repTimes = beforeMh.match(/\b\d{2}:\d{2}\b/g);
+              const repVal = repTimes && repTimes.length ? repTimes[repTimes.length - 1] : "";
+
+              if (dateM && !result.date) {
+                result.date = dateM[1];
+                result.day = computeDayOfWeek(dateM[1]);
+              }
+              if (repVal && !result.rep) result.rep = repVal;
+              if (!result.stn2 && depArrM[3] !== result.stn1) result.stn2 = depArrM[3];
+
+              const afterArr = line.slice(line.indexOf(depArrM[4]) + depArrM[4].length).trim();
+              const tokens = afterArr ? afterArr.split(/\s+/) : [];
+              const times = [];
+              let acs = "";
+              let rego = "";
+              const hotelTokens = [];
+
+              for (const tk of tokens) {
+                if (/^\d{2}:\d{2}(?:\(\+\d+\))?$/.test(tk)) {
+                  times.push(tk);
+                } else if (!acs && /^(332|333|359|73H|738|73M|737|A330|A350)$/.test(tk)) {
+                  acs = tk;
+                } else if (acs && !rego && /^[A-Z0-9]{3}$/.test(tk)) {
+                  rego = tk;
+                } else if (rego) {
+                  hotelTokens.push(tk);
+                }
+              }
+
+              let gt = "", debrief = "", fh = "", dh = "";
+              if (times.length === 4) {
+                [gt, debrief, fh, dh] = times;
+              } else if (times.length === 3) {
+                if (result.sectors.length === 0) [gt, fh, dh] = times;
+                else [debrief, fh, dh] = times;
+              } else if (times.length === 2) {
+                [fh, dh] = times;
+              } else if (times.length === 1) {
+                fh = times[0];
+              }
+
+              const noteParts = [];
+              if (fh) noteParts.push("FT " + fh);
+              if (hotelTokens.length) noteParts.push("Hotel: " + hotelTokens.join(" "));
+              else if (debrief) noteParts.push("Debrief " + debrief);
+              else if (result.sectors.length > 0 && repVal && dateM) {
+                noteParts.push("Rep " + repVal + " (" + dateM[1].slice(0, 6) + ")");
+              }
+
+              result.sectors.push({
+                mh: mhM[1],
+                dep: depArrM[1],
+                arr: depArrM[3],
+                timeDep: depArrM[2],
+                timeArr: depArrM[4],
+                fdp: dh,
+                rest: gt,
+                acTop: acs,
+                acBot: rego,
+                bay: "",
+                load: "",
+                noteBot: noteParts.join(" | ")
+              });
+            }
+          }
+
+          function extractCrewFromHalf(halfItems) {
+            const halfRows = groupByY(halfItems, 6);
+            const anchors = [];
+            for (const r of halfRows) {
+              const idItem = r.items.find((it) => /^\d{5,8}$/.test(it.str));
+              const rankItem = r.items.find((it) =>
+                techRanks.has(it.str.toUpperCase()) || cabinRanks.has(it.str.toUpperCase())
+              );
+              if (idItem && rankItem && rankItem.x > idItem.x) {
+                anchors.push({
+                  y: r.y,
+                  id: idItem.str,
+                  rank: rankItem.str.toUpperCase(),
+                  minX: idItem.x + 15,
+                  maxX: rankItem.x - 4
+                });
+              }
+            }
+
+            for (let i = 0; i < anchors.length; i++) {
+              const cur = anchors[i];
+              const prevY = i > 0 ? Math.max(cur.y - 22, (anchors[i - 1].y + cur.y) / 2) : cur.y - 22;
+              const nextY = i < anchors.length - 1 ? Math.min(cur.y + 22, (cur.y + anchors[i + 1].y) / 2) : cur.y + 22;
+              const nameItems = halfItems
+                .filter((it) => it.y > prevY && it.y < nextY && it.x >= cur.minX && it.x <= cur.maxX)
+                .sort((a, b) => a.y - b.y || a.x - b.x);
+              addCrew(cur.id, nameItems.map((it) => it.str).join(" "), cur.rank);
+            }
+          }
+
+          extractCrewFromHalf(items.filter((it) => it.x < midX));
+          extractCrewFromHalf(items.filter((it) => it.x >= midX));
+        }
+
+        const cabinList = Array.from(cabinMap.values());
+        if (ownerName && !cabinMap.has(ownerId)) {
+          const ownerEntry = {
+            pos: ownerRank || "FS",
+            name: ownerName,
+            s1: "",
+            s2: "",
+            note: ownerId ? "ID: " + ownerId : ""
+          };
+          const firstFsIdx = cabinList.findIndex((c) => c.pos === "FS" || c.pos === "FSS");
+          if (firstFsIdx >= 0) cabinList.splice(firstFsIdx, 0, ownerEntry);
+          else cabinList.push(ownerEntry);
+        }
+
+        result.techCrew = Array.from(techMap.values());
+        result.cabinCrew = cabinList;
+        return result;
+      }
+
+      /**
+       * Reads text items with viewport coordinates from every page of a PDF buffer.
+       */
+      async function extractPdfPages(arrayBuffer) {
+        if (!window.pdfjsLib) {
+          throw new Error("PDF reader library is still loading. Please try again in a moment.");
+        }
+        const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+        const pages = [];
+        for (let p = 1; p <= pdf.numPages; p++) {
+          const page = await pdf.getPage(p);
+          const viewport = page.getViewport({ scale: 1.0 });
+          const content = await page.getTextContent();
+          const items = [];
+          for (const item of content.items) {
+            const str = item.str.trim();
+            if (!str) continue;
+            const tx = pdfjsLib.Util.transform(viewport.transform, item.transform);
+            items.push({ x: tx[4], y: tx[5], str });
+          }
+          pages.push({ width: viewport.width, height: viewport.height, items });
+        }
+        return pages;
+      }
+
+      /**
+       * Loads, parses, and populates the form from an uploaded or shared PDF File object.
+       */
+      async function handleFile(file) {
+        if (!file) return;
+        statusText.textContent = "Reading " + file.name + "...";
+        try {
+          const buf = await file.arrayBuffer();
+          const pages = await extractPdfPages(buf);
+          const parsed = parseIFlightPages(pages);
+          populateForm(parsed);
+          const checklistCount = Math.max(1, Math.min(SECTOR_ROWS, parsed.sectors.length));
+          statusText.textContent =
+            "Extracted " + (parsed.tripRef || file.name) + " (" +
+            parsed.techCrew.length + " tech crew, " +
+            parsed.cabinCrew.length + " cabin crew, " +
+            parsed.sectors.length + " sector" + (parsed.sectors.length === 1 ? "" : "s") +
+            ", " + checklistCount + " checklist page" + (checklistCount === 1 ? "" : "s") + ").";
+        } catch (err) {
+          statusText.textContent = "Could not parse PDF: " + (err.message || "Unsupported format");
+        }
+      }
+
+      /**
+       * Switches the active print/export layout between A4 (2-up), A5 (2-up),
+       * and A6 (1-up resized to fit), updating @page rules, toolbar button
+       * styling, preview layout classes, blank-page toggle state, and badge.
+       */
+      function applyPageSize(size, options) {
+        const key = PAGE_CONFIGS[size] ? size : "a5";
+        selectedPageSize = key;
+        const cfg = PAGE_CONFIGS[key];
+
+        if (dynamicPageStyle) {
+          dynamicPageStyle.textContent = cfg.cssPage;
+        }
+
+        document.querySelectorAll("[data-page-size]").forEach((btn) => {
+          const isActive = btn.getAttribute("data-page-size") === key;
+          btn.className = isActive
+            ? "px-2.5 py-1.5 rounded bg-white text-[#0b2d52] transition"
+            : "px-2.5 py-1.5 rounded text-white hover:bg-white/10 transition";
+          btn.setAttribute("aria-pressed", isActive ? "true" : "false");
+        });
+
+        const isTwoUp = cfg.perSheet === 2;
+        const useBlankFirst = shouldInsertBlankFirstPage();
+
+        sheetsWrapper.classList.toggle("layout-2up", isTwoUp);
+        sheetsWrapper.classList.toggle("has-blank-first", useBlankFirst);
+
+        if (chkBlankFirst && blankFirstToggleWrap && blankFirstLabel) {
+          chkBlankFirst.checked = includeBlankFirstPage;
+          chkBlankFirst.disabled = !isTwoUp;
+          blankFirstToggleWrap.classList.toggle("opacity-50", !isTwoUp);
+          blankFirstToggleWrap.classList.toggle("cursor-not-allowed", !isTwoUp);
+          blankFirstToggleWrap.classList.toggle("cursor-pointer", isTwoUp);
+          blankFirstToggleWrap.classList.toggle("hover:bg-white", isTwoUp);
+          blankFirstLabel.textContent = isTwoUp
+            ? "Blank first page (booklet)"
+            : "Blank first page (2-up only)";
+          blankFirstToggleWrap.title = isTwoUp
+            ? "Adds a blank page before Page 1 for 2-up booklet printing"
+            : "Available only for 2-up layouts (A4 / A5)";
+        }
+
+        if (layoutBadge) {
+          const orientLabel = cfg.orientation === "landscape" ? "Landscape" : "Portrait";
+          const detailLabel = isTwoUp
+            ? "2 pages printed side-by-side (" + cfg.pageW + "&times;" + cfg.pageH + " mm)" + (useBlankFirst ? " &bull; Blank p.1" : "")
+            : cfg.scaleToFit
+              ? "1 page resized to fit (" + cfg.pageW + "&times;" + cfg.pageH + " mm)"
+              : "1 page per sheet (" + cfg.pageW + "&times;" + cfg.pageH + " mm)";
+          layoutBadge.innerHTML =
+            'Print layout: <span class="font-bold text-[#0b2d52]">' +
+            cfg.label + " " + orientLabel +
+            '</span> &mdash; ' + detailLabel;
+        }
+
+        if (!options || !options.silent) {
+          try {
+            localStorage.setItem("mh_trip_page_size", key);
+          } catch (_) {}
+          statusText.textContent =
+            "Layout set to " + cfg.label + " " + cfg.orientation +
+            (isTwoUp
+              ? (useBlankFirst
+                ? " (2 pages per sheet, starting with a blank page)."
+                : " (2 pages per sheet).")
+              : cfg.scaleToFit
+                ? " (1 page resized to fit per sheet)."
+                : " (1 page per sheet).");
+        }
+      }
+
+      /**
+       * Replaces inputs, checkboxes, and textareas inside a cloned sheet with
+       * static styled divs so values never clip during PDF export or 2-up printing.
+       */
+      function flattenFormControls(origSheet, clonedSheet, doc) {
+        const origInputs = origSheet.querySelectorAll("input");
+        const clonedInputs = clonedSheet.querySelectorAll("input");
+        clonedInputs.forEach((clonedInput, idx) => {
+          const orig = origInputs[idx];
+          if (clonedInput.type === "checkbox") {
+            const isChecked = orig ? orig.checked : clonedInput.checked;
+            const box = doc.createElement("div");
+            box.textContent = isChecked ? "\u2713" : "";
+            box.style.display = "inline-flex";
+            box.style.alignItems = "center";
+            box.style.justifyContent = "center";
+            box.style.width = "15px";
+            box.style.height = "15px";
+            box.style.border = "1.5px solid #0b2d52";
+            box.style.borderRadius = "2px";
+            box.style.fontSize = "11px";
+            box.style.fontWeight = "800";
+            box.style.color = "#0b2d52";
+            box.style.background = isChecked ? "#eff6ff" : "#ffffff";
+            clonedInput.parentNode.replaceChild(box, clonedInput);
+            return;
+          }
+
+          const val = orig ? orig.value : clonedInput.value;
+          const div = doc.createElement("div");
+          div.textContent = val || "\u00A0";
+          div.className = clonedInput.className;
+          div.style.display = "block";
+          div.style.whiteSpace = "nowrap";
+          div.style.overflow = "hidden";
+          div.style.lineHeight = "1.25";
+          if (clonedInput.classList.contains("trip-input")) {
+            div.style.display = "inline-block";
+            div.style.minWidth = "135px";
+            div.style.borderBottom = "1px solid #94a3b8";
+          } else if (clonedInput.classList.contains("header-input")) {
+            div.style.display = "inline-block";
+            div.style.minWidth = "36px";
+            div.style.borderBottom = "1px solid rgba(255, 255, 255, 0.6)";
+          }
+          clonedInput.parentNode.replaceChild(div, clonedInput);
+        });
+
+        const origTextareas = origSheet.querySelectorAll("textarea");
+        const clonedTextareas = clonedSheet.querySelectorAll("textarea");
+        clonedTextareas.forEach((clonedTa, idx) => {
+          const val = origTextareas[idx] ? origTextareas[idx].value : clonedTa.value;
+          const div = doc.createElement("div");
+          div.textContent = val || "\u00A0";
+          div.className = clonedTa.className;
+          div.style.whiteSpace = "pre-wrap";
+          div.style.overflow = "hidden";
+          clonedTa.parentNode.replaceChild(div, clonedTa);
+        });
+      }
+
+      /**
+       * Renders a single A5 form sheet element to a crisp canvas, replacing inputs
+       * and textareas with plain divs in the clone so values never clip.
+       */
+      async function renderSheetToCanvas(sheet) {
+        return await window.html2canvas(sheet, {
+          scale: 2.5,
+          windowWidth: 1024,
+          useCORS: true,
+          backgroundColor: "#ffffff",
+          logging: false,
+          onclone: (clonedDoc) => {
+            const clonedSheet = clonedDoc.getElementById(sheet.id);
+            if (!clonedSheet) return;
+            clonedSheet.style.boxShadow = "none";
+            clonedSheet.style.margin = "0";
+            clonedSheet.style.borderRadius = "0";
+            clonedSheet.style.borderRight = "none";
+            clonedSheet.style.boxSizing = "border-box";
+            clonedSheet.style.width = "148mm";
+            clonedSheet.style.maxWidth = "none";
+            clonedSheet.style.minHeight = "210mm";
+            clonedSheet.style.padding = "10mm 8mm 7mm";
+            flattenFormControls(sheet, clonedSheet, clonedDoc);
+          }
+        });
+      }
+
+      /**
+       * Returns Page 1 plus all dynamically generated Catering Checklist sheets.
+       */
+      function getAllFormSheets() {
+        return [
+          document.getElementById("paperSheet"),
+          ...cateringContainer.querySelectorAll(".catering-sheet")
+        ].filter(Boolean);
+      }
+
+      /**
+       * Builds the output PDF matching the chosen layout:
+       * - A4 landscape: 2 pages side-by-side per sheet
+       * - A5 landscape: 2 pages side-by-side resized to fit per sheet
+       * - A6 portrait:  1 page resized proportionally to fit per sheet
+       */
+      async function buildOutputPdf() {
+        const sheets = getAllFormSheets();
+        const cfg = PAGE_CONFIGS[selectedPageSize] || PAGE_CONFIGS.a5;
+
+        if (!window.html2canvas || !window.jspdf) {
+          throw new Error("PDF libraries are still loading. Please try again in a moment.");
+        }
+
+        const { jsPDF } = window.jspdf;
+        const pdf = new jsPDF({
+          orientation: cfg.orientation,
+          unit: "mm",
+          format: cfg.format
+        });
+
+        const canvases = [];
+        for (let i = 0; i < sheets.length; i++) {
+          canvases.push(await renderSheetToCanvas(sheets[i]));
+        }
+
+        const useBlankFirst = shouldInsertBlankFirstPage();
+        const slots = useBlankFirst ? [null, ...canvases] : [...canvases];
+        const sheetCount = Math.ceil(slots.length / cfg.perSheet);
+        const padX = cfg.slotPadX || 0;
+        const padY = cfg.slotPadY || 0;
+
+        if (cfg.perSheet === 1) {
+          const availW = cfg.pageW - padX * 2;
+          const availH = cfg.pageH - padY * 2;
+          canvases.forEach((canvas, idx) => {
+            if (idx > 0) pdf.addPage(cfg.format, cfg.orientation);
+            const imgData = canvas.toDataURL("image/png");
+            const ratio = canvas.height / canvas.width;
+            let renderW = availW;
+            let renderH = renderW * ratio;
+            if (renderH > availH) {
+              renderH = availH;
+              renderW = renderH / ratio;
+            }
+            const offsetX = (cfg.pageW - renderW) / 2;
+            const offsetY = (cfg.pageH - renderH) / 2;
+            pdf.addImage(imgData, "PNG", offsetX, offsetY, renderW, renderH);
+          });
+        } else {
+          const slotW = cfg.pageW / 2;
+          const slotH = cfg.pageH;
+          const availW = slotW - padX * 2;
+          const availH = slotH - padY * 2;
+
+          for (let s = 0; s < sheetCount; s++) {
+            if (s > 0) pdf.addPage(cfg.format, cfg.orientation);
+
+            for (let slot = 0; slot < 2; slot++) {
+              const canvas = slots[s * 2 + slot];
+              if (!canvas) continue;
+              const imgData = canvas.toDataURL("image/png");
+              const ratio = canvas.height / canvas.width;
+              let renderW = availW;
+              let renderH = renderW * ratio;
+              if (renderH > availH) {
+                renderH = availH;
+                renderW = renderH / ratio;
+              }
+              const offsetX = slot * slotW + (slotW - renderW) / 2;
+              const offsetY = (slotH - renderH) / 2;
+              pdf.addImage(imgData, "PNG", offsetX, offsetY, renderW, renderH);
+            }
+
+            // Subtle dashed center cut/fold guide between the two pages
+            pdf.setDrawColor(203, 213, 225);
+            pdf.setLineWidth(0.25);
+            if (typeof pdf.setLineDashPattern === "function") {
+              pdf.setLineDashPattern([2, 2], 0);
+              pdf.line(slotW, 0, slotW, cfg.pageH);
+              pdf.setLineDashPattern([], 0);
+            } else {
+              pdf.line(slotW, 0, slotW, cfg.pageH);
+            }
+          }
+        }
+
+        const rawRef = (document.getElementById("fTripRef").value || "").trim();
+        const safeRef = rawRef.replace(/[^A-Za-z0-9_-]+/g, "_").replace(/^_+|_+$/g, "");
+        const sizeTag = cfg.label + (cfg.perSheet === 2 ? "_2up" : "") + (useBlankFirst ? "_booklet" : "");
+        const fileName = safeRef
+          ? "MH_Trip_" + safeRef + "_" + sizeTag + ".pdf"
+          : "MH_Crew_Trip_Form_" + sizeTag + ".pdf";
+        return { pdf, fileName, pageCount: canvases.length, sheetCount, cfg, hasBlankFirst: useBlankFirst };
+      }
+
+      /**
+       * Generates and downloads a PDF matching the currently selected print layout
+       * (A4 2-up landscape, A5 2-up landscape, or A6 1-up portrait resized to fit).
+       */
+      async function saveAsPdf() {
+        const btn = document.getElementById("btnSavePdf");
+        const originalLabel = btn.textContent;
+        const cfg = PAGE_CONFIGS[selectedPageSize] || PAGE_CONFIGS.a5;
+        const totalPages = getAllFormSheets().length;
+        const useBlankFirst = shouldInsertBlankFirstPage();
+        const totalSheets = Math.ceil((totalPages + (useBlankFirst ? 1 : 0)) / cfg.perSheet);
+
+        btn.disabled = true;
+        btn.textContent = "Saving...";
+        statusText.textContent =
+          "Building " + totalSheets + "-sheet " + cfg.label +
+          " PDF (" + totalPages + " page" + (totalPages === 1 ? "" : "s") +
+          (useBlankFirst ? " + blank p.1" : "") + ")...";
+
+        try {
+          const { pdf, fileName, pageCount, sheetCount, hasBlankFirst } = await buildOutputPdf();
+          pdf.save(fileName);
+          statusText.textContent =
+            "Saved " + fileName + " (" + sheetCount + " sheet" +
+            (sheetCount === 1 ? "" : "s") + ", " + pageCount + " page" +
+            (pageCount === 1 ? "" : "s") + (hasBlankFirst ? " + blank p.1" : "") + ").";
+        } catch (err) {
+          statusText.textContent = "Could not save PDF: " + (err.message || "Unexpected error");
+        } finally {
+          btn.disabled = false;
+          btn.textContent = originalLabel;
+        }
+      }
+
+      /**
+       * Populates #printStagingContainer for native browser printing when using:
+       * - A4 (2-up side-by-side spreads, 297×210 mm),
+       * - A5 (2-up side-by-side resized spreads, 210×148 mm), or
+       * - A6 (1 page per sheet, proportionally resized to fit 105×148 mm).
+       */
+      function preparePrintView() {
+        const cfg = PAGE_CONFIGS[selectedPageSize] || PAGE_CONFIGS.a5;
+        if (cfg.perSheet !== 2 && !cfg.scaleToFit) {
+          cleanupPrintView();
+          return;
+        }
+        if (printStagingContainer.childElementCount > 0) return;
+
+        const sheets = getAllFormSheets();
+        const printItems = shouldInsertBlankFirstPage() ? [null, ...sheets] : sheets;
+
+        if (cfg.perSheet === 2) {
+          const spreadClass = "print-spread spread-" + selectedPageSize;
+
+          for (let i = 0; i < printItems.length; i += 2) {
+            const spread = document.createElement("div");
+            spread.className = spreadClass;
+
+            for (let slot = 0; slot < 2; slot++) {
+              const slotEl = document.createElement("div");
+              slotEl.className = "print-slot";
+              const srcSheet = printItems[i + slot];
+              if (srcSheet) {
+                const clone = srcSheet.cloneNode(true);
+                clone.removeAttribute("id");
+                clone.querySelectorAll("[id]").forEach((el) => el.removeAttribute("id"));
+                flattenFormControls(srcSheet, clone, document);
+                slotEl.appendChild(clone);
+              }
+              spread.appendChild(slotEl);
+            }
+
+            printStagingContainer.appendChild(spread);
+          }
+        } else {
+          const singleClass = "print-single single-" + selectedPageSize;
+          sheets.forEach((srcSheet) => {
+            const wrapper = document.createElement("div");
+            wrapper.className = singleClass;
+            const clone = srcSheet.cloneNode(true);
+            clone.removeAttribute("id");
+            clone.querySelectorAll("[id]").forEach((el) => el.removeAttribute("id"));
+            flattenFormControls(srcSheet, clone, document);
+            wrapper.appendChild(clone);
+            printStagingContainer.appendChild(wrapper);
+          });
+        }
+
+        document.body.classList.add("print-staged");
+      }
+
+      /**
+       * Clears the temporary print staging DOM after printing completes.
+       */
+      function cleanupPrintView() {
+        document.body.classList.remove("print-staged");
+        printStagingContainer.innerHTML = "";
+      }
+
+      /**
+       * Fallback when native window.print() is blocked inside a preview iframe:
+       * opens an auto-printing PDF matching the selected layout in a new tab,
+       * or downloads it if pop-ups are blocked.
+       */
+      async function printFormFallback() {
+        const btn = document.getElementById("btnPrint");
+        const originalLabel = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = "Preparing...";
+        const cfg = PAGE_CONFIGS[selectedPageSize] || PAGE_CONFIGS.a5;
+        const totalPages = getAllFormSheets().length;
+        const useBlankFirst = shouldInsertBlankFirstPage();
+        const totalSheets = Math.ceil((totalPages + (useBlankFirst ? 1 : 0)) / cfg.perSheet);
+        statusText.textContent =
+          "Direct print blocked here. Building " + totalSheets + "-sheet " +
+          cfg.label + " print-ready PDF (" + totalPages + " page" +
+          (totalPages === 1 ? "" : "s") + (useBlankFirst ? " + blank p.1" : "") + ")...";
+
+        try {
+          const { pdf, fileName, pageCount, sheetCount, hasBlankFirst } = await buildOutputPdf();
+          pdf.autoPrint();
+          const blob = pdf.output("blob");
+          const blobUrl = URL.createObjectURL(blob);
+          const win = window.open(blobUrl, "_blank");
+          if (win) {
+            statusText.textContent =
+              "Opened print-ready " + cfg.label + " PDF (" + sheetCount + " sheet" +
+              (sheetCount === 1 ? "" : "s") + ", " + pageCount + " page" +
+              (pageCount === 1 ? "" : "s") + (hasBlankFirst ? " + blank p.1" : "") + ") in a new tab.";
+            setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+          } else {
+            pdf.save(fileName);
+            URL.revokeObjectURL(blobUrl);
+            statusText.textContent =
+              "Pop-up blocked \u2014 downloaded " + fileName + " (" + sheetCount +
+              " sheet" + (sheetCount === 1 ? "" : "s") + ") to print.";
+          }
+        } catch (err) {
+          statusText.textContent = "Could not prepare print PDF: " + (err.message || "Unexpected error");
+        } finally {
+          btn.disabled = false;
+          btn.textContent = originalLabel;
+        }
+      }
+
+      /**
+       * Attempts native printing (preparing staged spreads for A4 / A5 / A6) and falls
+       * back to printFormFallback() if silently blocked by an iframe.
+       */
+      function printForm() {
+        preparePrintView();
+        let printStarted = false;
+        const onBeforePrint = () => { printStarted = true; };
+        const onAfterPrint = () => { cleanupPrintView(); };
+        window.addEventListener("beforeprint", onBeforePrint, { once: true });
+        window.addEventListener("afterprint", onAfterPrint, { once: true });
+
+        try {
+          window.print();
+        } catch (err) {
+          window.removeEventListener("beforeprint", onBeforePrint);
+          window.removeEventListener("afterprint", onAfterPrint);
+          cleanupPrintView();
+          printFormFallback();
+          return;
+        }
+
+        setTimeout(() => {
+          window.removeEventListener("beforeprint", onBeforePrint);
+          if (!printStarted) {
+            window.removeEventListener("afterprint", onAfterPrint);
+            cleanupPrintView();
+            printFormFallback();
+          }
+        }, 350);
+      }
+
+      // Event Listeners
+      document.getElementById("pdfInput").addEventListener("change", function (e) {
+        if (e.target.files && e.target.files[0]) {
+          handleFile(e.target.files[0]);
+          e.target.value = "";
+        }
+      });
+
+      const dropZone = document.getElementById("dropZone");
+      dropZone.addEventListener("click", () => document.getElementById("pdfInput").click());
+      dropZone.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        dropZone.classList.add("border-[#0b2d52]", "bg-blue-50");
+      });
+      dropZone.addEventListener("dragleave", () => {
+        dropZone.classList.remove("border-[#0b2d52]", "bg-blue-50");
+      });
+      dropZone.addEventListener("drop", (e) => {
+        e.preventDefault();
+        dropZone.classList.remove("border-[#0b2d52]", "bg-blue-50");
+        if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+          handleFile(e.dataTransfer.files[0]);
+        }
+      });
+
+      // Keep Trip Reference synced between Page 1 and all Catering Checklist pages
+      document.getElementById("fTripRef").addEventListener("input", (e) => {
+        syncTripRef(e.target.value, e.target);
+      });
+      cateringContainer.addEventListener("input", (e) => {
+        if (e.target && e.target.classList.contains("catering-trip-input")) {
+          syncTripRef(e.target.value, e.target);
+        }
+      });
+
+      // Automatically add, update, or remove Catering Checklists as sectors are edited
+      sectorBody.addEventListener("input", (e) => {
+        const t = e.target;
+        if (!t) return;
+        if (
+          t.hasAttribute("data-sec-mh") ||
+          t.hasAttribute("data-sec-dep") ||
+          t.hasAttribute("data-sec-arr") ||
+          t.hasAttribute("data-sec-tdep") ||
+          t.hasAttribute("data-sec-actop") ||
+          t.hasAttribute("data-sec-acbot")
+        ) {
+          syncCateringChecklists();
+        }
+      });
+
+      document.querySelectorAll("[data-page-size]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          applyPageSize(btn.getAttribute("data-page-size"));
+        });
+      });
+
+      if (chkBlankFirst) {
+        chkBlankFirst.addEventListener("change", (e) => {
+          includeBlankFirstPage = Boolean(e.target.checked);
+          try {
+            localStorage.setItem("mh_trip_blank_first", includeBlankFirstPage ? "1" : "0");
+          } catch (_) {}
+          applyPageSize(selectedPageSize, { silent: true });
+          statusText.textContent = includeBlankFirstPage
+            ? "Blank first page enabled — Page 1 shifts to the right side of Sheet 1 for booklet printing."
+            : "Blank first page disabled — Page 1 starts on the left side of Sheet 1.";
+        });
+      }
+
+      document.getElementById("btnClear").addEventListener("click", () => {
+        populateForm({ stn1: "", stn2: "" });
+        statusText.textContent = "Cleared all pages for manual entry or blank printing.";
+      });
+      document.getElementById("btnSavePdf").addEventListener("click", saveAsPdf);
+      document.getElementById("btnPrint").addEventListener("click", printForm);
+
+      window.addEventListener("beforeprint", preparePrintView);
+      window.addEventListener("afterprint", cleanupPrintView);
+
+      let initialPageSize = "a5";
+      try {
+        const storedSize = localStorage.getItem("mh_trip_page_size");
+        if (storedSize && PAGE_CONFIGS[storedSize]) initialPageSize = storedSize;
+        const storedBlank = localStorage.getItem("mh_trip_blank_first");
+        if (storedBlank === "0") includeBlankFirstPage = false;
+      } catch (_) {}
+
+      populateForm({ stn1: "", stn2: "" });
+      applyPageSize(initialPageSize, { silent: true });
+
+      /**
+       * Checks Cache Storage for a PDF received via the PWA Share Target API
+       * and automatically passes it into handleFile(). Resolves relative to the
+       * current app URL so it works on both root domains and subpaths.
+       */
+      async function loadSharedPdfIfPresent() {
+        const params = new URLSearchParams(window.location.search);
+        if (params.get("shared") !== "1" || !("caches" in window)) return;
+        statusText.textContent = "Loading shared PDF...";
+        try {
+          const sharedUrl = new URL("./shared-trip.pdf", window.location.href).href;
+          const cache = await caches.open("mh-shared-pdf-v1");
+          const resp = await cache.match(sharedUrl);
+          if (!resp) {
+            statusText.textContent = "Shared PDF not found. Please upload it manually.";
+            return;
+          }
+          const blob = await resp.blob();
+          const rawName = resp.headers.get("X-File-Name");
+          const fileName = rawName ? decodeURIComponent(rawName) : "shared-trip.pdf";
+          const file = new File([blob], fileName, { type: "application/pdf" });
+          await cache.delete(sharedUrl);
+          window.history.replaceState({}, "", window.location.pathname);
+          await handleFile(file);
+        } catch (err) {
+          statusText.textContent = "Could not load shared PDF: " + (err.message || "Unexpected error");
+        }
+      }
+
+      const isSecureHost =
+        location.protocol === "https:" ||
+        location.hostname === "localhost" ||
+        location.hostname === "127.0.0.1";
+
+      window.addEventListener("load", () => {
+        if ("serviceWorker" in navigator && isSecureHost) {
+          try {
+            navigator.serviceWorker.register("./sw.js", { scope: "./" }).catch(() => {});
+          } catch (_) {}
+        }
+        loadSharedPdfIfPresent();
+      });
+    })();
+  </script>
+</body>
+</html>
+```
