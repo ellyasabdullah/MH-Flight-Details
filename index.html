@@ -1809,6 +1809,46 @@
         ].filter(Boolean);
       }
 
+      const defaultDocTitle = document.title;
+
+      /**
+       * Sanitizes a dynamic value for cross-platform PDF filenames by replacing
+       * reserved characters (such as "/" in trip numbers) with "_" and trimming
+       * stray leading or trailing separators.
+       */
+      function sanitizeFileNamePart(value) {
+        return (value || "")
+          .replace(/\s*[\\/:*?"<>|]+\s*/g, "_")
+          .replace(/\s+/g, " ")
+          .trim()
+          .replace(/^[._\s-]+|[._\s-]+$/g, "");
+      }
+
+      /**
+       * Builds the base PDF filename (without ".pdf"):
+       * "MH Flight Details - <Destination> - <Trip No>"
+       * Uses Stn 2 as the destination, falling back to the first outbound sector's Arr code.
+       */
+      function getOutputBaseName() {
+        let rawDest = (document.getElementById("fStn2")?.value || "").trim();
+        if (!rawDest) {
+          const stn1 = (document.getElementById("fStn1")?.value || "").trim().toUpperCase();
+          const active = getActiveSectors();
+          const outbound = active.find((s) => s.arr && s.arr !== stn1) || active.find((s) => s.arr);
+          rawDest = outbound ? outbound.arr : "";
+        }
+        if (rawDest.length <= 3) rawDest = rawDest.toUpperCase();
+
+        const rawRef = (document.getElementById("fTripRef")?.value || "").trim();
+        const safeDest = sanitizeFileNamePart(rawDest);
+        const safeRef = sanitizeFileNamePart(rawRef);
+
+        const parts = ["MH Flight Details"];
+        if (safeDest) parts.push(safeDest);
+        if (safeRef) parts.push(safeRef);
+        return parts.join(" - ");
+      }
+
       /**
        * Builds the output PDF matching the chosen layout:
        * - A4 landscape: 2 pages side-by-side per sheet
@@ -1893,12 +1933,11 @@
           }
         }
 
-        const rawRef = (document.getElementById("fTripRef").value || "").trim();
-        const safeRef = rawRef.replace(/[^A-Za-z0-9_-]+/g, "_").replace(/^_+|_+$/g, "");
-        const sizeTag = (cfg.fileTag || (cfg.label + (cfg.perSheet === 2 ? "_2up" : ""))) + (useBlankFirst ? "_booklet" : "");
-        const fileName = safeRef
-          ? "MH_Trip_" + safeRef + "_" + sizeTag + ".pdf"
-          : "MH_Crew_Trip_Form_" + sizeTag + ".pdf";
+        const baseName = getOutputBaseName();
+        const fileName = baseName + ".pdf";
+        if (typeof pdf.setProperties === "function") {
+          pdf.setProperties({ title: baseName });
+        }
         return { pdf, fileName, pageCount: images.length, sheetCount, cfg, hasBlankFirst: useBlankFirst };
       }
 
@@ -2000,8 +2039,10 @@
         const cfg = PAGE_CONFIGS[selectedPageSize] || PAGE_CONFIGS.a5;
         if (cfg.perSheet !== 2 && !cfg.scaleToFit) {
           cleanupPrintView();
+          document.title = getOutputBaseName();
           return;
         }
+        document.title = getOutputBaseName();
         if (printStagingContainer.childElementCount > 0) return;
 
         const sheets = getAllFormSheets();
@@ -2051,6 +2092,7 @@
        * Clears the temporary print staging DOM after printing completes.
        */
       function cleanupPrintView() {
+        document.title = defaultDocTitle;
         document.body.classList.remove("print-staged");
         printStagingContainer.innerHTML = "";
       }
@@ -2136,6 +2178,7 @@
         window.addEventListener("afterprint", onAfterPrint, { once: true });
 
         try {
+          document.title = getOutputBaseName();
           window.print();
         } catch (err) {
           window.removeEventListener("beforeprint", onBeforePrint);
