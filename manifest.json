@@ -1,7 +1,7 @@
 {
 "id": "./index.html",
-"name": "MH Crew Trip Form Builder",
-"short_name": "MH Trip Form",
+"name": "MH Flights",
+"short_name": "MH Flights",
 "description": "Auto-fill, edit, and print Malaysia Airlines iFlight Crew Trip Reports and Catering Checklists.",
 "lang": "en",
 "start_url": "./index.html",
