@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#0b2d52">
+  <meta name="theme-color" content="#6B705C">
   <meta name="description" content="Auto-fill, edit, and print Malaysia Airlines iFlight Crew Trip Reports and Catering Checklists.">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -25,14 +25,20 @@
     }
   </style>
   <style>
+    /* Cozy Neutral Retreat palette */
     :root {
-      --primary: #0b2d52;
-      --surface: #f1f5f9;
-      --surface-alt: #f8fafc;
-      --border: #94a3b8;
-      --border-light: #cbd5e1;
-      --text: #0f172a;
-      --muted: #475569;
+      --primary: #6B705C;
+      --accent: #CB997E;
+      --sand: #DDBEA9;
+      --cream: #FFE8D6;
+      --sage: #B7B7A4;
+      --sage-dark: #A5A58D;
+      --surface: #eeede8;
+      --surface-alt: #f6f6f3;
+      --border: #A5A58D;
+      --border-light: #B7B7A4;
+      --text: #2b2e26;
+      --muted: #5b604e;
     }
 
     html {
@@ -44,7 +50,7 @@
     body {
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
       color: var(--text);
-      background: #e2e8f0;
+      background: var(--sand);
       margin: 0;
     }
 
@@ -69,7 +75,7 @@
       padding: 9mm 7.5mm 6.5mm;
       display: flex;
       flex-direction: column;
-      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.12);
+      box-shadow: 0 10px 30px rgba(75, 79, 64, 0.18);
       border-radius: 4px;
       color: var(--text);
     }
@@ -111,9 +117,9 @@
       align-items: center;
       justify-content: space-between;
       gap: 6px 8px;
-      background: var(--surface);
+      background: var(--cream);
       border: 1px solid var(--border);
-      border-left: 3.5px solid var(--primary);
+      border-left: 3.5px solid var(--accent);
       padding: 3px 6px;
       margin-bottom: 6px;
       font-size: 8.5pt;
@@ -179,7 +185,7 @@
       align-items: center;
       justify-content: center;
       text-align: center;
-      background: rgba(255, 255, 255, 0.72);
+      background: rgba(255, 232, 214, 0.72);
       border: 1.5px dashed var(--border);
       box-shadow: none;
       min-height: 76px;
@@ -206,7 +212,7 @@
       font-weight: 800;
       letter-spacing: 0.06em;
       text-transform: uppercase;
-      color: var(--muted);
+      color: var(--primary);
     }
 
     .blank-first-sub {
@@ -271,8 +277,8 @@
       width: 7px;
       height: 8px;
       margin-top: -6px;
-      border-left: 1.5px solid var(--muted);
-      border-bottom: 1.5px solid var(--muted);
+      border-left: 1.5px solid var(--sage-dark);
+      border-bottom: 1.5px solid var(--sage-dark);
       pointer-events: none;
     }
 
@@ -312,7 +318,7 @@
     }
 
     .catering-notes:focus {
-      background: rgba(219, 234, 254, 0.35);
+      background: rgba(255, 232, 214, 0.55);
     }
 
     /* Form Table Styling */
@@ -397,7 +403,7 @@
     }
 
     .cabin-row:nth-child(even) td { background: var(--surface-alt); }
-    .self-row td { background: #eff6ff !important; }
+    .self-row td { background: var(--cream) !important; }
 
     .sector-row-top td { border-bottom: 1px dashed var(--border-light); }
     .sector-row-bot td { border-top: none; border-bottom: 1.5px solid var(--border); }
@@ -424,7 +430,7 @@
     .cabin-name-input { font-size: 7.3pt; letter-spacing: -0.01em; }
 
     .cell-input:focus {
-      background: rgba(219, 234, 254, 0.55);
+      background: rgba(255, 232, 214, 0.72);
       border-radius: 2px;
     }
 
@@ -435,7 +441,7 @@
     .header-input {
       background: transparent;
       border: none;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.6);
+      border-bottom: 1px solid rgba(255, 232, 214, 0.75);
       color: #ffffff;
       font-weight: 700;
       font-size: 7.4pt;
@@ -596,7 +602,7 @@
         padding: 4mm 3.5mm;
       }
       .print-slot:first-child {
-        border-right: 0.25mm dashed #cbd5e1;
+        border-right: 0.25mm dashed #B7B7A4;
       }
 
       /* Atomic rasterized page image used by the Print button — cannot split or shift */
@@ -659,27 +665,27 @@
 <body class="min-h-screen pb-10">
 
   <!-- Control Toolbar (hidden when printing) -->
-  <header class="no-print bg-[#0b2d52] text-white shadow-md sticky top-0 z-20">
+  <header class="no-print bg-[#6B705C] text-white shadow-md sticky top-0 z-20">
     <div class="max-w-5xl mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
       <div class="flex items-center gap-2.5">
-        <div class="w-8 h-8 rounded-md bg-white/15 flex items-center justify-center font-extrabold text-sm tracking-wider">MH</div>
+        <div class="w-8 h-8 rounded-md bg-[#FFE8D6]/20 border border-[#FFE8D6]/30 text-[#FFE8D6] flex items-center justify-center font-extrabold text-sm tracking-wider">MH</div>
         <div>
-          <h1 class="text-sm sm:text-base font-bold leading-tight">Flight Details</h1>
-          <p class="hidden sm:block text-xs text-slate-300">iFlight PDF &rarr; Auto-fill, Print &amp; Save PDF</p>
+          <h1 class="text-sm sm:text-base font-bold leading-tight text-[#FFE8D6]">Flight Details</h1>
+          <p class="hidden sm:block text-xs text-[#FFE8D6]/85">iFlight PDF &rarr; Auto-fill, Print &amp; Save PDF</p>
         </div>
       </div>
 
       <div class="flex items-center gap-2">
-        <label class="inline-flex items-center gap-1.5 bg-amber-500 hover:bg-amber-600 text-slate-950 font-semibold text-xs sm:text-sm px-3 py-1.5 rounded-md cursor-pointer transition whitespace-nowrap">
+        <label class="inline-flex items-center gap-1.5 bg-[#CB997E] hover:bg-[#bc886c] text-[#2b2e26] font-semibold text-xs sm:text-sm px-3 py-1.5 rounded-md cursor-pointer transition whitespace-nowrap">
           <span>Upload PDF</span>
           <input id="pdfInput" type="file" accept="application/pdf,.pdf" class="hidden">
         </label>
 
-        <button id="btnSavePdf" type="button" class="bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-semibold text-xs sm:text-sm px-3 py-1.5 rounded-md transition whitespace-nowrap">
+        <button id="btnSavePdf" type="button" class="bg-[#B7B7A4] hover:bg-[#A5A58D] text-[#2b2e26] font-semibold text-xs sm:text-sm px-3 py-1.5 rounded-md transition whitespace-nowrap">
           Save PDF
         </button>
 
-        <button id="btnPrint" type="button" class="bg-white/15 hover:bg-white/25 text-white text-xs sm:text-sm font-medium px-3 py-1.5 rounded-md transition whitespace-nowrap">
+        <button id="btnPrint" type="button" class="bg-[#FFE8D6]/15 hover:bg-[#FFE8D6]/25 border border-[#FFE8D6]/25 text-[#FFE8D6] text-xs sm:text-sm font-medium px-3 py-1.5 rounded-md transition whitespace-nowrap">
           Print
         </button>
       </div>
@@ -688,19 +694,19 @@
 
   <!-- Status & Drop Zone -->
   <div class="no-print max-w-5xl mx-auto px-4 mt-3 mb-2">
-    <div id="dropZone" class="border-2 border-dashed border-slate-400 bg-white/80 hover:bg-white rounded-lg px-3 py-2.5 text-center transition cursor-pointer">
-      <p class="text-xs sm:text-sm text-slate-700 font-medium">
-        Drop your <span class="font-bold text-[#0b2d52]">iFlight Trip PDF</span> here, or tap any cell to edit.
+    <div id="dropZone" class="border-2 border-dashed border-[#A5A58D] bg-[#FFE8D6]/80 hover:bg-[#FFE8D6] rounded-lg px-3 py-2.5 text-center transition cursor-pointer">
+      <p class="text-xs sm:text-sm text-[#3c4034] font-medium">
+        Drop your <span class="font-bold text-[#6B705C]">iFlight Trip PDF</span> here, or tap any cell to edit.
       </p>
-      <p id="statusText" class="text-xs text-slate-500 mt-0.5">Ready. Upload an iFlight PDF or type directly into the form.</p>
+      <p id="statusText" class="text-xs text-[#5b604e] mt-0.5">Ready. Upload an iFlight PDF or type directly into the form.</p>
     </div>
   </div>
 
   <!-- Simplified Print Layout Options -->
   <div class="no-print max-w-5xl mx-auto px-4 mb-3 flex flex-wrap items-center justify-center gap-2.5">
-    <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-600 bg-white/90 border border-slate-300 rounded-full pl-3 pr-1.5 py-1 shadow-sm">
+    <label class="inline-flex items-center gap-2 text-xs font-semibold text-[#5b604e] bg-[#FFE8D6]/90 border border-[#A5A58D] rounded-full pl-3 pr-1.5 py-1 shadow-sm">
       <span>Paper</span>
-      <select id="pageSizeSelect" aria-label="Paper size and layout" class="text-xs font-bold text-[#0b2d52] bg-slate-100 hover:bg-slate-200/70 rounded-full px-2.5 py-1 outline-none cursor-pointer transition">
+      <select id="pageSizeSelect" aria-label="Paper size and layout" class="text-xs font-bold text-[#2b2e26] bg-[#DDBEA9]/65 hover:bg-[#DDBEA9] rounded-full px-2.5 py-1 outline-none cursor-pointer transition">
         <option value="a4">A4 &mdash; Booklet</option>
         <option value="a4-full">A4 &mdash; Full Page</option>
         <option value="a5">A5 &mdash; Booklet</option>
@@ -709,8 +715,8 @@
       </select>
     </label>
 
-    <label id="blankFirstToggleWrap" class="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0b2d52] bg-white/90 hover:bg-white border border-slate-300 rounded-full px-3 py-1.5 shadow-sm cursor-pointer transition select-none" title="Adds a blank page before Page 1 for Booklet printing">
-      <input id="chkBlankFirst" type="checkbox" class="w-3.5 h-3.5 accent-[#0b2d52] cursor-pointer" checked>
+    <label id="blankFirstToggleWrap" class="inline-flex items-center gap-1.5 text-xs font-semibold text-[#2b2e26] bg-[#FFE8D6]/90 hover:bg-[#FFE8D6] border border-[#A5A58D] rounded-full px-3 py-1.5 shadow-sm cursor-pointer transition select-none" title="Adds a blank page before Page 1 for Booklet printing">
+      <input id="chkBlankFirst" type="checkbox" class="w-3.5 h-3.5 accent-[#6B705C] cursor-pointer" checked>
       <span>Blank p.1 (booklet)</span>
     </label>
   </div>
@@ -731,7 +737,7 @@
           <h2 class="form-title">FLIGHT &amp; CREW DETAILS</h2>
           <div class="form-subtitle">Malaysia Airlines (MH) &mdash; Crew &amp; Sector Log</div>
         </div>
-        <div class="text-xs font-bold text-[#0b2d52] flex items-baseline gap-1">
+        <div class="text-xs font-bold text-[#6B705C] flex items-baseline gap-1">
           <span>TRIP:</span>
           <input id="fTripRef" class="trip-input" type="text" value="" placeholder="e.g. 156-01/27072026/C">
         </div>
@@ -1086,7 +1092,7 @@
               '<h2 class="form-title">CATERING CHECKLIST</h2>' +
               '<div class="form-subtitle">Malaysia Airlines (MH) &mdash; Galley &amp; Uplift Check</div>' +
             '</div>' +
-            '<div class="text-xs font-bold text-[#0b2d52] flex items-baseline gap-1">' +
+            '<div class="text-xs font-bold text-[#6B705C] flex items-baseline gap-1">' +
               '<span>TRIP:</span>' +
               '<input id="fTripRefCat-' + sectorIdx + '" class="trip-input catering-trip-input" type="text" value="" placeholder="e.g. 156-01/27072026/C">' +
             '</div>' +
@@ -1222,8 +1228,8 @@
 
       /**
        * Switches the active print/export layout between A4 (1-up full page),
-       * A4 (2-up), A5 (2-up), and A6 (1-up resized to fit), updating @page rules,
-       * the Paper selector, preview layout classes, and booklet toggle visibility.
+       * A4 (2-up), A5 (2-up), A5 (1-up full page), and A6 (1-up resized to fit),
+       * updating @page rules, the Paper selector, preview layout classes, and booklet toggle visibility.
        */
       function applyPageSize(size, options) {
         const key = PAGE_CONFIGS[size] ? size : "a5";
@@ -1671,8 +1677,8 @@
             rect.setAttribute("width", "14");
             rect.setAttribute("height", "14");
             rect.setAttribute("rx", "2");
-            rect.setAttribute("fill", isChecked ? "#eff6ff" : "#ffffff");
-            rect.setAttribute("stroke", "#0b2d52");
+            rect.setAttribute("fill", isChecked ? "#FFE8D6" : "#ffffff");
+            rect.setAttribute("stroke", "#6B705C");
             rect.setAttribute("stroke-width", "1.6");
             svg.appendChild(rect);
 
@@ -1680,7 +1686,7 @@
               const tick = doc.createElementNS(svgNS, "polyline");
               tick.setAttribute("points", "3.5,8.2 6.8,11.5 12.5,4.8");
               tick.setAttribute("fill", "none");
-              tick.setAttribute("stroke", "#0b2d52");
+              tick.setAttribute("stroke", "#6B705C");
               tick.setAttribute("stroke-width", "2.1");
               tick.setAttribute("stroke-linecap", "round");
               tick.setAttribute("stroke-linejoin", "round");
@@ -1706,12 +1712,12 @@
             div.style.display = "inline-block";
             div.style.width = "122px";
             div.style.minWidth = "115px";
-            div.style.borderBottom = "1px solid #94a3b8";
+            div.style.borderBottom = "1px solid #A5A58D";
           } else if (clonedInput.classList.contains("header-input")) {
             div.style.display = "inline-block";
             div.style.width = "34px";
             div.style.minWidth = "34px";
-            div.style.borderBottom = "1px solid rgba(255, 255, 255, 0.6)";
+            div.style.borderBottom = "1px solid rgba(255, 232, 214, 0.75)";
           }
           clonedInput.parentNode.replaceChild(div, clonedInput);
         });
@@ -1852,7 +1858,9 @@
       /**
        * Builds the output PDF matching the chosen layout:
        * - A4 landscape: 2 pages side-by-side per sheet
+       * - A4 portrait:  1 full page per sheet
        * - A5 landscape: 2 pages side-by-side resized to fit per sheet
+       * - A5 portrait:  1 full page per sheet
        * - A6 portrait:  1 page resized proportionally to fit per sheet
        * Optionally accepts pre-rendered images to avoid double-rendering on fallback.
        */
@@ -1920,8 +1928,8 @@
               pdf.addImage(img.dataUrl, "PNG", offsetX, offsetY, renderW, renderH, undefined, "FAST");
             }
 
-            // Subtle dashed center cut/fold guide between the two pages
-            pdf.setDrawColor(203, 213, 225);
+            // Subtle dashed center cut/fold guide in soft sage (#B7B7A4)
+            pdf.setDrawColor(183, 183, 164);
             pdf.setLineWidth(0.25);
             if (typeof pdf.setLineDashPattern === "function") {
               pdf.setLineDashPattern([2, 2], 0);
@@ -1942,8 +1950,7 @@
       }
 
       /**
-       * Generates and downloads a PDF matching the currently selected print layout
-       * (A4 2-up landscape, A5 2-up landscape, or A6 1-up portrait resized to fit).
+       * Generates and downloads a PDF matching the currently selected print layout.
        */
       async function saveAsPdf() {
         const btn = document.getElementById("btnSavePdf");
@@ -2210,14 +2217,14 @@
       dropZone.addEventListener("click", () => document.getElementById("pdfInput").click());
       dropZone.addEventListener("dragover", (e) => {
         e.preventDefault();
-        dropZone.classList.add("border-[#0b2d52]", "bg-blue-50");
+        dropZone.classList.add("border-[#6B705C]", "bg-[#f3e1d3]");
       });
       dropZone.addEventListener("dragleave", () => {
-        dropZone.classList.remove("border-[#0b2d52]", "bg-blue-50");
+        dropZone.classList.remove("border-[#6B705C]", "bg-[#f3e1d3]");
       });
       dropZone.addEventListener("drop", (e) => {
         e.preventDefault();
-        dropZone.classList.remove("border-[#0b2d52]", "bg-blue-50");
+        dropZone.classList.remove("border-[#6B705C]", "bg-[#f3e1d3]");
         if (e.dataTransfer.files && e.dataTransfer.files[0]) {
           handleFile(e.dataTransfer.files[0]);
         }
